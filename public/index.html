@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="en" class="dark scroll-smooth">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AgentDeck // Live AI Mission Control</title>
+  
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          },
+          colors: {
+            bg: '#04060a',
+            sidebar: '#080b12',
+            surface: '#0d111c',
+            'surface-elevated': '#141a2a',
+            border: '#172033',
+            'border-light': '#243250',
+            violet: {
+              DEFAULT: '#8b5cf6',
+              glow: 'rgba(139, 92, 246, 0.2)',
+            },
+            cyan: {
+              DEFAULT: '#06b6d4',
+              glow: 'rgba(6, 182, 212, 0.2)',
+            },
+            emerald: '#10b981',
+            amber: '#f59e0b',
+            rose: '#f43f5e',
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <style>
+    body {
+      background-color: #04060a;
+      color: #f8fafc;
+      background-image: 
+        radial-gradient(circle at 0% 0%, rgba(139, 92, 246, 0.14) 0%, transparent 40%),
+        radial-gradient(circle at 100% 100%, rgba(6, 182, 212, 0.10) 0%, transparent 40%),
+        radial-gradient(circle at 50% 50%, rgba(244, 63, 94, 0.02) 0%, transparent 60%);
+      background-attachment: fixed;
+    }
+    
+    .grid-mesh {
+      background-size: 32px 32px;
+      background-image: 
+        linear-gradient(to right, rgba(255, 255, 255, 0.015) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255, 255, 255, 0.015) 1px, transparent 1px);
+    }
+
+    .spotlight-card {
+      position: relative;
+      background: rgba(13, 17, 28, 0.85);
+      backdrop-filter: blur(20px);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .spotlight-card::before {
+      content: '';
+      position: absolute;
+      inset: -1px;
+      border-radius: inherit;
+      padding: 1px;
+      background: radial-gradient(400px circle at var(--mouse-x, 50%) var(--mouse-y, 50%), rgba(139, 92, 246, 0.4), transparent 40%);
+      -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+      -webkit-mask-composite: xor;
+      mask-composite: exclude;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.3s ease;
+    }
+    .spotlight-card:hover::before { opacity: 1; }
+    .spotlight-card:hover {
+      border-color: rgba(139, 92, 246, 0.4);
+      transform: translateY(-2px);
+      box-shadow: 0 16px 36px -10px rgba(0, 0, 0, 0.8), 0 0 24px -5px rgba(139, 92, 246, 0.2);
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: #04060a; }
+    ::-webkit-scrollbar-thumb { background: #172033; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #243250; }
+
+    .feed-item-enter {
+      animation: feedSlideIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    @keyframes feedSlideIn {
+      from { opacity: 0; transform: translateY(-8px) scale(0.99); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    .env-tab-active {
+      background: rgba(139, 92, 246, 0.16) !important;
+      border-color: rgba(139, 92, 246, 0.5) !important;
+      color: #ffffff !important;
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body class="h-screen w-screen overflow-hidden flex font-sans grid-mesh selection:bg-violet selection:text-white">
+
+  <!-- ========================================== -->
+  <!-- LEFT SIDEBAR: Real Environments & Telemetry -->
+  <!-- ========================================== -->
+  <aside class="w-80 bg-sidebar/95 border-r border-border flex flex-col justify-between shrink-0 h-full backdrop-blur-2xl z-40">
+    
+    <!-- Top Header -->
+    <div class="p-5 border-b border-border/80 space-y-4">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-violet via-purple-600 to-cyan p-0.5 shadow-lg shadow-violet/20 shrink-0">
+          <div class="w-full h-full bg-bg rounded-[10px] flex items-center justify-center">
+            <i data-lucide="orbit" class="w-5 h-5 text-violet"></i>
+          </div>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <span class="font-extrabold text-sm text-white tracking-tight">AgentDeck</span>
+            <span class="px-2 py-0.5 text-[9px] font-mono rounded-full bg-emerald/15 border border-emerald/30 text-emerald font-bold">REAL-TIME</span>
+          </div>
+          <p class="text-[11px] font-mono text-slate-400 truncate">Live AI Agent Mission Control</p>
+        </div>
+      </div>
+
+      <!-- Live Session Status Pill -->
+      <div class="p-3 rounded-2xl bg-surface border border-border font-mono text-[11px] space-y-1.5 shadow-inner">
+        <div class="text-slate-400 flex items-center justify-between">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">ACTIVE SESSION FILE</span>
+          <span class="w-2 h-2 rounded-full bg-emerald animate-ping"></span>
+        </div>
+        <div class="text-white font-semibold truncate text-[11px]" id="session-filename">Connecting to session...</div>
+        <div class="flex items-center justify-between text-[10px] text-slate-400 pt-1 border-t border-border/60">
+          <span>MODEL: <strong class="text-cyan" id="model-badge">ag/gemini-3.7-flash</strong></span>
+          <span class="text-emerald font-bold">100% LIVE</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Middle: Monitored CLI / IDE Environments List -->
+    <div class="flex-1 overflow-y-auto p-3 space-y-3">
+      <div class="px-2 flex items-center justify-between text-[10px] font-mono text-slate-400 font-bold uppercase tracking-wider">
+        <span>Monitored Environments</span>
+        <span class="text-emerald font-bold" id="env-count">Scanning...</span>
+      </div>
+
+      <div id="env-list" class="space-y-1.5">
+        <!-- Rendered dynamically from real process scan -->
+      </div>
+    </div>
+
+    <!-- Bottom Telemetry Footer -->
+    <div class="p-4 border-t border-border/80 bg-surface/40 flex items-center justify-between text-xs font-mono">
+      <div class="flex items-center gap-2">
+        <span class="w-2 h-2 rounded-full bg-emerald"></span>
+        <span class="text-slate-300 text-[11px]">JSONL Stream: 250ms Poll</span>
+      </div>
+      <span class="text-[10px] text-cyan font-semibold">ZERO-LATENCY</span>
+    </div>
+
+  </aside>
+
+  <!-- ========================================== -->
+  <!-- MAIN WORKSPACE: Real Live Execution Stream -->
+  <!-- ========================================== -->
+  <div class="flex-1 flex flex-col h-full overflow-hidden">
+    
+    <!-- Top Global Header -->
+    <header class="h-16 border-b border-border bg-bg/85 backdrop-blur-xl px-6 flex items-center justify-between shrink-0 z-30">
+      
+      <div class="flex items-center gap-4">
+        <div class="flex items-center gap-2">
+          <span class="text-xs font-mono text-slate-400">Stream Status:</span>
+          <div class="flex items-center gap-2 bg-surface border border-border rounded-xl px-3.5 py-1.5 text-xs font-mono">
+            <span class="w-2 h-2 rounded-full bg-violet animate-pulse"></span>
+            <strong class="text-white">Active Pi / Antigravity Agent</strong>
+            <span class="text-slate-400">•</span>
+            <span class="text-emerald font-semibold" id="stream-ops-label">0 Operations</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Telemetry Counters -->
+      <div class="flex items-center gap-6 font-mono text-xs text-slate-400">
+        <div class="flex items-center gap-2">
+          <span class="text-slate-400">TOKENS:</span>
+          <strong class="text-white font-bold tracking-tight" id="total-tokens">0</strong>
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="text-slate-400">OPERATIONS:</span>
+          <strong class="text-cyan font-bold tracking-tight" id="tool-calls-count">0 ops</strong>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button id="toggle-human-mode" onclick="toggleMode()" class="px-3.5 py-1.5 rounded-xl border border-border bg-surface hover:border-violet/40 text-slate-300 hover:text-white font-mono text-xs flex items-center gap-1.5 transition">
+            <i data-lucide="sparkles" class="w-3.5 h-3.5 text-amber"></i>
+            <span id="mode-label">Human Mode: ON</span>
+          </button>
+          <button onclick="clearFeed()" class="px-3 py-1.5 rounded-xl border border-border bg-surface hover:border-slate-500 text-slate-300 hover:text-white font-mono text-xs flex items-center gap-1.5 transition" title="Clear Feed">
+            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Live Stream Container -->
+    <main class="flex-1 overflow-hidden p-6 flex flex-col space-y-4">
+      
+      <div class="spotlight-card rounded-2xl p-6 flex-1 flex flex-col space-y-3 overflow-hidden">
+        
+        <div class="flex items-center justify-between border-b border-border pb-3 shrink-0">
+          <div class="flex items-center gap-2.5">
+            <div class="w-2 h-2 rounded-full bg-emerald animate-ping"></div>
+            <h3 class="text-xs font-bold text-white uppercase tracking-wider font-mono">Live Real-Time Execution Stream (Thoughts & Actions)</h3>
+          </div>
+          <div class="flex items-center gap-3 text-xs font-mono text-slate-400">
+            <span class="text-emerald font-semibold">● Auto-Scrolling Live Tail</span>
+          </div>
+        </div>
+
+        <!-- Feed Container -->
+        <div id="live-feed" class="flex-1 overflow-y-auto space-y-3 pr-2">
+          <!-- Live events will be rendered here -->
+        </div>
+
+      </div>
+
+    </main>
+
+  </div>
+
+  <script>
+    lucide.createIcons();
+
+    let humanMode = true;
+    let currentIDE = 'pi';
+    let environments = [];
+
+    function renderSidebarEnvironments() {
+      const container = document.getElementById('env-list');
+      const activeEnvsCount = environments.filter(e => e.count > 0).length;
+      document.getElementById('env-count').innerText = `${activeEnvsCount} Active`;
+
+      container.innerHTML = environments.map(env => `
+        <button onclick="switchEnvironment('${env.id}')" class="w-full text-left p-2.5 rounded-xl border border-transparent hover:border-border hover:bg-surface-elevated text-xs font-mono flex items-center justify-between transition group ${env.id === currentIDE ? 'env-tab-active bg-surface border-violet/40' : 'text-slate-400 hover:text-white'}">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-7 h-7 rounded-lg bg-${env.color}/10 border border-${env.color}/30 flex items-center justify-center text-${env.color} shrink-0">
+              <i data-lucide="${env.icon}" class="w-3.5 h-3.5"></i>
+            </div>
+            <div class="min-w-0">
+              <div class="font-bold text-white truncate group-hover:text-violet transition">${env.name}</div>
+              <div class="text-[10px] text-slate-400 truncate">${env.type}</div>
+            </div>
+          </div>
+          <span class="text-[10px] px-2 py-0.5 rounded-md border text-xs font-bold ${env.count > 0 ? 'bg-emerald/15 border-emerald/30 text-emerald' : 'bg-bg border-border text-slate-400'}">${env.count} live</span>
+        </button>
+      `).join('');
+      lucide.createIcons();
+    }
+
+    function switchEnvironment(envId) {
+      currentIDE = envId;
+      renderSidebarEnvironments();
+    }
+
+    function addFeedItem(event) {
+      const feed = document.getElementById('live-feed');
+      const item = document.createElement('div');
+      item.className = 'feed-item-enter p-4 rounded-xl bg-surface border border-border hover:border-slate-600 transition flex items-start justify-between gap-4';
+      
+      let contentText = '';
+      if (humanMode) {
+        contentText = event.humanText;
+      } else {
+        contentText = `<pre class="text-slate-300 text-xs font-mono overflow-x-auto whitespace-pre-wrap bg-bg/80 p-2.5 rounded-lg border border-border">${event.rawDetails || event.humanText}</pre>`;
+      }
+
+      item.innerHTML = `
+        <div class="flex items-start gap-3.5 flex-1 min-w-0">
+          <div class="w-8 h-8 rounded-lg bg-${event.color || 'violet'}/10 border border-${event.color || 'violet'}/30 flex items-center justify-center text-${event.color || 'violet'} shrink-0 mt-0.5">
+            <i data-lucide="${event.icon || 'activity'}" class="w-4 h-4"></i>
+          </div>
+          <div class="space-y-1 flex-1 min-w-0 text-xs">
+            <div class="flex items-center gap-2 font-mono">
+              <span class="font-bold text-white truncate">${event.agent}</span>
+              <span class="text-[9px] px-1.5 py-0.2 rounded bg-bg border border-border text-${event.color || 'violet'} font-semibold shrink-0">${event.tag}</span>
+            </div>
+            <div class="text-slate-300 leading-relaxed text-xs pt-0.5 break-words">
+              ${contentText}
+            </div>
+          </div>
+        </div>
+        <span class="text-[10px] font-mono text-slate-400 shrink-0 mt-1">${event.timestamp || 'Just now'}</span>
+      `;
+
+      feed.prepend(item);
+      lucide.createIcons();
+    }
+
+    function toggleMode() {
+      humanMode = !humanMode;
+      document.getElementById('mode-label').innerText = humanMode ? 'Human Mode: ON' : 'Raw Mode: ON';
+      // Re-fetch discovery history to refresh views
+      fetchDiscovery();
+    }
+
+    function clearFeed() {
+      document.getElementById('live-feed').innerHTML = '';
+    }
+
+    async function fetchDiscovery() {
+      try {
+        const resp = await fetch('/api/discovery');
+        const data = await resp.json();
+        if (data.environments) {
+          environments = data.environments;
+          renderSidebarEnvironments();
+        }
+        if (data.sessionFile) {
+          document.getElementById('session-filename').innerText = data.sessionFile;
+        }
+        if (data.totalTokens) {
+          document.getElementById('total-tokens').innerText = Number(data.totalTokens).toLocaleString();
+        }
+        if (data.totalOps) {
+          document.getElementById('tool-calls-count').innerText = `${data.totalOps} ops`;
+          document.getElementById('stream-ops-label').innerText = `${data.totalOps} Operations`;
+        }
+        if (data.model) {
+          document.getElementById('model-badge').innerText = data.model;
+        }
+        if (data.history && data.history.length > 0) {
+          document.getElementById('live-feed').innerHTML = '';
+          data.history.reverse().forEach(ev => addFeedItem(ev));
+        }
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    // Connect to Live WebSocket Stream
+    let socket = null;
+    function connectLiveStream() {
+      const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+      socket = new WebSocket(`${proto}//${window.location.host}/ws`);
+
+      socket.onopen = () => {
+        console.log('[AgentDeck] Live Socket Attached');
+        fetchDiscovery();
+      };
+
+      socket.onmessage = (event) => {
+        try {
+          const data = JSON.parse(event.data);
+          
+          if (data.type === 'INITIAL_DISCOVERY') {
+            if (data.environments) {
+              environments = data.environments;
+              renderSidebarEnvironments();
+            }
+            if (data.sessionFile) {
+              document.getElementById('session-filename').innerText = data.sessionFile;
+            }
+            if (data.totalTokens) {
+              document.getElementById('total-tokens').innerText = Number(data.totalTokens).toLocaleString();
+            }
+            if (data.totalOps) {
+              document.getElementById('tool-calls-count').innerText = `${data.totalOps} ops`;
+              document.getElementById('stream-ops-label').innerText = `${data.totalOps} Operations`;
+            }
+            if (data.model) {
+              document.getElementById('model-badge').innerText = data.model;
+            }
+            if (data.history && data.history.length > 0) {
+              document.getElementById('live-feed').innerHTML = '';
+              data.history.reverse().forEach(ev => addFeedItem(ev));
+            }
+          }
+
+          if (data.type === 'LIVE_ACTION') {
+            addFeedItem(data.event);
+            if (data.totalTokens) {
+              document.getElementById('total-tokens').innerText = Number(data.totalTokens).toLocaleString();
+            }
+            if (data.totalOps) {
+              document.getElementById('tool-calls-count').innerText = `${data.totalOps} ops`;
+              document.getElementById('stream-ops-label').innerText = `${data.totalOps} Operations`;
+            }
+            if (data.model) {
+              document.getElementById('model-badge').innerText = data.model;
+            }
+          }
+        } catch (e) {
+          console.error(e);
+        }
+      };
+
+      socket.onclose = () => {
+        setTimeout(connectLiveStream, 1500);
+      };
+    }
+
+    fetchDiscovery();
+    connectLiveStream();
+  </script>
+</body>
+</html>

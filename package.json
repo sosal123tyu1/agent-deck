@@ -1,0 +1,27 @@
+{
+  "name": "agent-deck",
+  "version": "0.1.0",
+  "description": "Obsidian Mission Control & Real-Time AI Agent Telemetry Dashboard",
+  "main": "server.ts",
+  "bin": {
+    "agent-deck": "./server.ts"
+  },
+  "scripts": {
+    "dev": "bun run server.ts",
+    "start": "bun run server.ts",
+    "test": "bun test"
+  },
+  "keywords": [
+    "ai-agents",
+    "mission-control",
+    "claude-code",
+    "pi-agent",
+    "antigravity",
+    "opencode",
+    "telemetry",
+    "dashboard"
+  ],
+  "author": "sosal123tyu1 (Ali Cent)",
+  "license": "MIT",
+  "dependencies": {}
+}
